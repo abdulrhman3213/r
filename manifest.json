@@ -1,0 +1,21 @@
+{
+  "name": "USMLE Visual Board Index",
+  "short_name": "USMLE Board",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#121212",
+  "theme_color": "#1a1a1a",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3209/3209074.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3209/3209074.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ]
+}

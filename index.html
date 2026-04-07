@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>USMLE Visual Board Index</title>
+
+  <link rel="manifest" href="./manifest.json">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
+
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <meta name="theme-color" content="#1a1a1a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="USMLE Board">
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3209/3209074.png">
+  <link rel="icon" type="image/png" href="https://cdn-icons-png.flaticon.com/512/3209/3209074.png">
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import { getFirestore, collection, doc, setDoc, onSnapshot, getDoc } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+    window.FirebaseAPI = {
+      initializeApp, getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged,
+      getFirestore, collection, doc, setDoc, getDoc, onSnapshot
+    };
+    window.dispatchEvent(new Event('firebase-loaded'));
+  </script>
+
+  <style>
+    .custom-scrollbar::-webkit-scrollbar { width: 8px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #1a1a1a; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #4a0404; border-radius: 4px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #7a1515; }
+    
+    .bg-dots {
+      background-image: radial-gradient(#333 1px, transparent 1px);
+      background-size: 20px 20px;
+      background-color: #0f0f0f;
+    }
+    
+    .group-box {
+      resize: both;
+      overflow: hidden;
+      min-width: 150px;
+      min-height: 100px;
+    }
+    .group-box::after {
+      content: '';
+      position: absolute;
+      bottom: 0; right: 0; 
+      width: 15px; height: 15px;
+      cursor: se-resize;
+      background: linear-gradient(135deg, transparent 50%, rgba(122, 21, 21, 0.8) 50%);
+    }
+
+    body {
+      background-color: #121212;
+      color: #e0e0e0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .rich-editor:empty:before {
+      content: attr(data-placeholder);
+      color: #6b7280;
+      pointer-events: none;
+      display: block;
+      white-space: pre-wrap;
+    }
+    .rich-editor img {
+      display: block;
+      max-width: 100%;
+      border-radius: 8px;
+      margin: 8px 0;
+      border: 1px solid #4a0404;
+    }
+  </style>
+</head>
+<body class="font-sans overflow-hidden h-screen w-screen flex flex-col">
+  <div id="root" class="h-full w-full flex flex-col"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef, useCallback } = React;
+
+    // --- DATA DEFINITION ---
+    const MODULES = [
+      {
+        id: 'pulmonary',
+        title: 'Pulmonary',
+        icon: <i className="fa-solid fa-wind text-lg"></i>,
+        topics: [
+          { id: 'pulm_1', title: 'Pulmonary Embryology', time: 15 },
+          { id: 'pulm_2', title: 'Pulmonary Anatomy', time: 15 },
+          { id: 'pulm_3', title: 'Pulmonary Physiology', time: 20 },
+          { id: 'pulm_4', title: 'Hemoglobin', time: 15 },
+          { id: 'pulm_5', title: 'Pulmonary Circulation', time: 15 },
+          { id: 'pulm_6', title: 'Hypoxia', time: 15 },
+          { id: 'pulm_7', title: 'Ventilation & Perfusion', time: 20 },
+          { id: 'pulm_8', title: 'Carbon Dioxide', time: 15 },
+          { id: 'pulm_9', title: 'Lung Physical Exam', time: 10 },
+          { id: 'pulm_10', title: 'Pulmonary Function Tests', time: 20 },
+          { id: 'pulm_11', title: 'Obstructive Lung Disease', time: 25 },
+          { id: 'pulm_12', title: 'Restrictive Lung Disease', time: 20 },
+          { id: 'pulm_13', title: 'Treatment of COPD/Asthma', time: 20 },
+          { id: 'pulm_14', title: 'Pneumonia', time: 25 },
+          { id: 'pulm_15', title: 'Pleural Disease', time: 15 },
+          { id: 'pulm_16', title: 'Lung Cancer', time: 20 },
+          { id: 'pulm_17', title: 'Sleep Apnea', time: 15 },
+          { id: 'pulm_18', title: 'Cystic Fibrosis', time: 15 },
+          { id: 'pulm_19', title: 'Tuberculosis', time: 20 },
+          { id: 'pulm_20', title: 'Sarcoidosis', time: 15 },
+          { id: 'pulm_21', title: 'Pulmonary Embolism', time: 20 },
+          { id: 'pulm_22', title: 'Chest X-rays', time: 20 },
+        ]
+      },
+      {
+        id: 'gastro',
+        title: 'Gastroenterology',
+        icon: <i className="fa-solid fa-wave-square text-lg"></i>,
+        topics: [
+          { id: 'gi_1', title: 'Gastrointestinal Embryology', time: 15 },
+          { id: 'gi_2', title: 'Gastrointestinal Anatomy', time: 15 },
+          { id: 'gi_3', title: 'GI Blood Supply', time: 15 },
+          { id: 'gi_4', title: 'Gastrointestinal Tract', time: 15 },
+          { id: 'gi_5', title: 'Liver, Gallbladder, Pancreas', time: 15 },
+          { id: 'gi_6', title: 'Salivary Glands', time: 10 },
+          { id: 'gi_7', title: 'Hernias', time: 15 },
+          { id: 'gi_8', title: 'Bile', time: 15 },
+          { id: 'gi_9', title: 'Bilirubin', time: 15 },
+          { id: 'gi_10', title: 'Gastrointestinal Secretions', time: 20 },
+          { id: 'gi_11', title: 'Gastrointestinal Hormones', time: 20 },
+          { id: 'gi_12', title: 'Exocrine Pancreas', time: 15 },
+          { id: 'gi_13', title: 'Esophageal Disorders', time: 20 },
+          { id: 'gi_14', title: 'Liver Disease', time: 20 },
+          { id: 'gi_15', title: 'Cirrhosis', time: 20 },
+          { id: 'gi_16', title: 'Liver Tumors', time: 15 },
+          { id: 'gi_17', title: 'Wilson\'s & Hemochromatosis', time: 15 },
+          { id: 'gi_18', title: 'Gallstones', time: 15 },
+          { id: 'gi_19', title: 'Biliary Disorders', time: 15 },
+          { id: 'gi_20', title: 'Gastric Disorders', time: 20 },
+          { id: 'gi_21', title: 'Malabsorption', time: 20 },
+          { id: 'gi_22', title: 'Acute Pancreatitis', time: 15 },
+          { id: 'gi_23', title: 'Chronic Pancreatitis & Cancer', time: 15 },
+          { id: 'gi_24', title: 'Intestinal Disorders', time: 20 },
+          { id: 'gi_25', title: 'Inflammatory Bowel Disease', time: 20 },
+          { id: 'gi_26', title: 'Colon Cancer', time: 20 },
+          { id: 'gi_27', title: 'Carcinoid Tumors', time: 10 },
+          { id: 'gi_28', title: 'Gastrointestinal Pharmacology', time: 25 },
+        ]
+      },
+      {
+        id: 'cardio',
+        title: 'Cardiology',
+        icon: <i className="fa-solid fa-heart-pulse text-lg"></i>,
+        topics: [
+          { id: 'card_1', title: 'Cardiac Anatomy', time: 15 },
+          { id: 'card_2', title: 'Cardiac Physiology', time: 20 },
+          { id: 'card_3', title: 'CV Response to Exercise', time: 15 },
+          { id: 'card_4', title: 'Blood Flow Mechanics', time: 20 },
+          { id: 'card_5', title: 'Regulation of Blood Pressure', time: 15 },
+          { id: 'card_6', title: 'PV Loops', time: 20 },
+          { id: 'card_7', title: 'Wiggers\' Diagram', time: 15 },
+          { id: 'card_8', title: 'Venous Pressure Tracings', time: 15 },
+          { id: 'card_9', title: 'Starling Curve', time: 15 },
+          { id: 'card_10', title: 'Atherosclerosis', time: 20 },
+          { id: 'card_11', title: 'Cardiac Ischemia', time: 20 },
+          { id: 'card_12', title: 'STEMI', time: 20 },
+          { id: 'card_13', title: 'Unstable Angina/NSTEMI', time: 15 },
+          { id: 'card_14', title: 'Stable angina', time: 15 },
+          { id: 'card_15', title: 'Heart Sounds', time: 20 },
+          { id: 'card_16', title: 'Heart Murmurs', time: 25 },
+          { id: 'card_17', title: 'Heart Failure Basics', time: 15 },
+          { id: 'card_18', title: 'Systolic and Diastolic Heart Failure', time: 20 },
+          { id: 'card_19', title: 'Restrictive Cardiomyopathy', time: 15 },
+          { id: 'card_20', title: 'Acute Heart Failure', time: 15 },
+          { id: 'card_21', title: 'Chronic Heart Failure', time: 15 },
+          { id: 'card_22', title: 'Cardiac Embryology', time: 20 },
+          { id: 'card_23', title: 'Shunts', time: 15 },
+          { id: 'card_24', title: 'Cyanotic Congenital Heart Disease', time: 20 },
+          { id: 'card_25', title: 'Coarctation of the Aorta', time: 10 },
+          { id: 'card_26', title: 'Hypertension', time: 15 },
+          { id: 'card_27', title: 'Secondary Hypertension', time: 15 },
+          { id: 'card_28', title: 'Hypertension drugs', time: 25 },
+        ]
+      }
+    ];
+
+    const BOARD_SIZE = 4000;
+    const CENTER_OFFSET = BOARD_SIZE / 2;
+
+    // --- HELPER: Compress Image ---
+    const compressImage = (file) => {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let { width, height } = img;
+            const max_size = 1000; // Good balance of quality/size
+            if (width > height && width > max_size) {
+              height *= max_size / width; width = max_size;
+            } else if (height > max_size) {
+              width *= max_size / height; height = max_size;
+            }
+            canvas.width = width; canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', 0.85));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    };
+
+    // --- CUSTOM RICH TEXT EDITOR COMPONENT ---
+    const RichTextEditor = ({ value, onChange, placeholder, setSyncStatus }) => {
+      const editorRef = useRef(null);
+
+      useEffect(() => {
+        if (editorRef.current && value !== editorRef.current.innerHTML) {
+          editorRef.current.innerHTML = value || '';
+        }
+      }, [value]);
+
+      const handleInput = () => {
+        if (editorRef.current) {
+          onChange(editorRef.current.innerHTML);
+        }
+      };
+
+      const handlePaste = async (e) => {
+        const items = e.clipboardData?.items;
+        if (!items) return;
+        
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type.indexOf('image') !== -1) {
+            e.preventDefault(); 
+            if(setSyncStatus) setSyncStatus('Processing image...');
+            const file = items[i].getAsFile();
+            const base64 = await compressImage(file);
+            
+            document.execCommand('insertHTML', false, `<br><img src="${base64}" alt="Pasted Image" /><br>`);
+            
+            if(setSyncStatus) setSyncStatus('Saved Locally');
+            handleInput(); 
+            return;
+          }
+        }
+      };
+
+      return (
+        <div
+          ref={editorRef}
+          contentEditable
+          onInput={handleInput}
+          onPaste={handlePaste}
+          data-placeholder={placeholder}
+          className="w-full flex-1 p-4 text-sm bg-[#1a1a1a] border border-[#4a0404] rounded-lg shadow-inner focus:ring-1 focus:ring-[#ff4d4d] outline-none text-gray-200 custom-scrollbar leading-relaxed overflow-y-auto rich-editor"
+          style={{ minHeight: '200px' }}
+        />
+      );
+    };
+
+    // --- MAIN APP COMPONENT ---
+    function App() {
+      const [user, setUser] = useState(null);
+      const [db, setDb] = useState(null);
+      const [appId, setAppId] = useState('default-usmle-app');
+      
+      const [progressData, setProgressData] = useState({});
+      const [boardData, setBoardData] = useState({}); 
+      const [isDataLoaded, setIsDataLoaded] = useState(false);
+      
+      const [activeModule, setActiveModule] = useState(MODULES[0].id);
+      const [selectedTopicId, setSelectedTopicId] = useState(null);
+      const [activeTab, setActiveTab] = useState('notes');
+      
+      const [isExporting, setIsExporting] = useState(false);
+      const [syncStatus, setSyncStatus] = useState('Saved Locally');
+
+      const [dragState, setDragState] = useState(null); 
+      
+      const boardContainerRef = useRef(null);
+      const isCenteredRef = useRef({}); 
+
+      // 1. Initialize Unlimited Local Storage (IndexedDB)
+      useEffect(() => {
+        const loadLocalData = async () => {
+            try {
+                const localProgress = await localforage.getItem('usmle_visual_progress');
+                const localBoard = await localforage.getItem('usmle_visual_board');
+                if (localProgress) setProgressData(localProgress);
+                if (localBoard) setBoardData(localBoard);
+                setIsDataLoaded(true);
+            } catch (e) {
+                console.error("Error loading local data", e);
+                setIsDataLoaded(true);
+            }
+        };
+        loadLocalData();
+      }, []);
+
+      // 2. Initialize Firebase (Optional Background Sync)
+      useEffect(() => {
+        let isMounted = true;
+        let unsubscribeAuth = null;
+
+        const setupFirebase = async () => {
+          try {
+            if (!window.FirebaseAPI) return;
+            const { initializeApp, getAuth, signInAnonymously, onAuthStateChanged, getFirestore } = window.FirebaseAPI;
+            
+            const fbConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+            if (fbConfig) {
+              const firebaseApp = initializeApp(fbConfig);
+              const firebaseAuth = getAuth(firebaseApp);
+              const firestoreDb = getFirestore(firebaseApp);
+              
+              if (!isMounted) return;
+              setDb(firestoreDb);
+              setAppId(typeof __app_id !== 'undefined' ? __app_id : 'usmle-index-app');
+
+              await signInAnonymously(firebaseAuth);
+
+              unsubscribeAuth = onAuthStateChanged(firebaseAuth, (u) => {
+                if (isMounted) setUser(u);
+              });
+            }
+          } catch (error) {
+            console.log("Running in offline mode (No Firebase).");
+          }
+        };
+
+        if (window.FirebaseAPI) setupFirebase();
+        else window.addEventListener('firebase-loaded', setupFirebase);
+
+        return () => {
+          isMounted = false;
+          window.removeEventListener('firebase-loaded', setupFirebase);
+          if (unsubscribeAuth) unsubscribeAuth();
+        };
+      }, []);
+
+      // 3. Initialize Board Positions if missing & Center View
+      useEffect(() => {
+        if (!isDataLoaded) return;
+        
+        const activeModuleData = MODULES.find(m => m.id === activeModule);
+        if (!activeModuleData) return;
+
+        setBoardData(prev => {
+          const modData = prev[activeModule] || { positions: {}, groups: [] };
+          let changed = false;
+          const newPositions = { ...modData.positions };
+          
+          activeModuleData.topics.forEach((t) => {
+            if (!newPositions[t.id]) {
+              const angle = Math.random() * Math.PI * 2;
+              const radius = 200 + Math.random() * 600; 
+              newPositions[t.id] = {
+                x: CENTER_OFFSET + Math.cos(angle) * radius,
+                y: CENTER_OFFSET + Math.sin(angle) * radius,
+                groupId: null
+              };
+              changed = true;
+            }
+          });
+
+          if (changed) {
+              const newState = { ...prev, [activeModule]: { ...modData, positions: newPositions } };
+              localforage.setItem('usmle_visual_board', newState).catch(console.error);
+              return newState;
+          }
+          return prev;
+        });
+
+        if (boardContainerRef.current && !isCenteredRef.current[activeModule]) {
+          setTimeout(() => {
+            if (boardContainerRef.current) {
+              boardContainerRef.current.scrollLeft = CENTER_OFFSET - window.innerWidth / 2;
+              boardContainerRef.current.scrollTop = CENTER_OFFSET - window.innerHeight / 2;
+              isCenteredRef.current[activeModule] = true;
+            }
+          }, 100);
+        }
+      }, [activeModule, isDataLoaded]);
+
+      // --- SAVE HANDLERS (LocalForage First -> Firebase Background) ---
+      const saveProgress = async (topicId, field, value) => {
+        const newProgress = { ...progressData, [topicId]: { ...(progressData[topicId] || {}), [field]: value } };
+        setProgressData(newProgress);
+        
+        // Save locally (Unlimited)
+        setSyncStatus('Saving locally...');
+        await localforage.setItem('usmle_visual_progress', newProgress);
+        setSyncStatus('Saved Locally');
+
+        // Optional Firebase Sync
+        if (user && db && window.FirebaseAPI) {
+          try {
+            const { doc, setDoc } = window.FirebaseAPI;
+            await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'usmle_progress', topicId), { [field]: value }, { merge: true });
+            setSyncStatus('Cloud Synced');
+          } catch (err) { 
+            // Silent fail for firebase, data is safe in IndexedDB
+          }
+        }
+      };
+
+      const [typingTimeout, setTypingTimeout] = useState(null);
+      const handleNotesChange = (topicId, field, content) => {
+        const newProgress = { ...progressData, [topicId]: { ...(progressData[topicId] || {}), [field]: content } };
+        setProgressData(newProgress);
+        
+        setSyncStatus('Saving locally...');
+        if (typingTimeout) clearTimeout(typingTimeout);
+        
+        const timeout = setTimeout(async () => {
+          // Save locally (Unlimited)
+          await localforage.setItem('usmle_visual_progress', newProgress);
+          setSyncStatus('Saved Locally');
+
+          // Optional Firebase Sync
+          if (user && db && window.FirebaseAPI) {
+            try {
+              const { doc, setDoc } = window.FirebaseAPI;
+              await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'usmle_progress', topicId), { [field]: content }, { merge: true });
+              setSyncStatus('Cloud Synced');
+            } catch (err) {}
+          }
+        }, 800);
+        setTypingTimeout(timeout);
+      };
+
+      const saveBoardLayout = async (newBoardState) => {
+        const fullNewState = { ...boardData, [activeModule]: newBoardState };
+        setBoardData(fullNewState);
+        
+        // Save locally
+        setSyncStatus('Saving Layout...');
+        await localforage.setItem('usmle_visual_board', fullNewState);
+        setSyncStatus('Saved Locally');
+
+        // Optional Firebase Sync
+        if (user && db && window.FirebaseAPI) {
+          try {
+            const { doc, setDoc } = window.FirebaseAPI;
+            await setDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'usmle_board', activeModule), newBoardState, { merge: true });
+            setSyncStatus('Cloud Synced');
+          } catch (err) {}
+        }
+      };
+
+      // --- DRAG & DROP HANDLERS ---
+      const handlePointerDown = (e, id, type, currentX, currentY) => {
+        if (e.target.closest('.no-drag')) return; 
+        e.stopPropagation();
+        
+        let childPositions = {};
+        if (type === 'group') {
+          const modData = boardData[activeModule] || { positions: {} };
+          Object.entries(modData.positions).forEach(([tId, p]) => {
+            if (p.groupId === id) {
+              childPositions[tId] = { x: p.x, y: p.y };
+            }
+          });
+        }
+
+        setDragState({ 
+          id, type, 
+          startX: e.clientX, startY: e.clientY, 
+          initialX: currentX, initialY: currentY,
+          childPositions 
+        });
+      };
+
+      const handlePointerMove = (e) => {
+        if (!dragState) return;
+        
+        const dx = e.clientX - dragState.startX;
+        const dy = e.clientY - dragState.startY;
+        const newX = dragState.initialX + dx;
+        const newY = dragState.initialY + dy;
+
+        setBoardData(prev => {
+          const modData = prev[activeModule] || { positions: {}, groups: [] };
+          if (dragState.type === 'topic') {
+            return {
+              ...prev,
+              [activeModule]: {
+                ...modData,
+                positions: { ...modData.positions, [dragState.id]: { ...modData.positions[dragState.id], x: newX, y: newY } }
+              }
+            };
+          } else if (dragState.type === 'group') {
+            const updatedGroups = modData.groups.map(g => g.id === dragState.id ? { ...g, x: newX, y: newY } : g);
+            const updatedPositions = { ...modData.positions };
+            Object.entries(dragState.childPositions).forEach(([tId, initialPos]) => {
+              updatedPositions[tId] = { ...updatedPositions[tId], x: initialPos.x + dx, y: initialPos.y + dy };
+            });
+
+            return {
+              ...prev,
+              [activeModule]: { ...modData, groups: updatedGroups, positions: updatedPositions }
+            };
+          }
+          return prev;
+        });
+      };
+
+      const handlePointerUp = () => {
+        if (dragState) {
+          setBoardData(prev => {
+            const modData = prev[activeModule];
+            let newState = modData;
+
+            if (dragState.type === 'topic') {
+              const pos = modData.positions[dragState.id];
+              let newGroupId = null;
+              
+              for (let i = modData.groups.length - 1; i >= 0; i--) {
+                const g = modData.groups[i];
+                if (pos.x >= g.x && pos.x <= g.x + g.w && pos.y >= g.y && pos.y <= g.y + g.h) {
+                  newGroupId = g.id;
+                  break;
+                }
+              }
+
+              newState = {
+                ...modData,
+                positions: {
+                  ...modData.positions,
+                  [dragState.id]: { ...pos, groupId: newGroupId }
+                }
+              };
+            }
+
+            setTimeout(() => saveBoardLayout(newState), 0);
+            return { ...prev, [activeModule]: newState };
+          });
+          
+          setDragState(null);
+        }
+      };
+
+      // --- GROUP HANDLERS ---
+      const addGroup = () => {
+        const newGroup = {
+          id: 'group_' + Date.now(),
+          name: 'Group ' + ((boardData[activeModule]?.groups?.length || 0) + 1),
+          x: (boardContainerRef.current?.scrollLeft || CENTER_OFFSET) + 300,
+          y: (boardContainerRef.current?.scrollTop || CENTER_OFFSET) + 200,
+          w: 250,
+          h: 200,
+          color: '#1a1a1a' 
+        };
+        
+        setBoardData(prev => {
+          const modData = prev[activeModule] || { positions: {}, groups: [] };
+          const newState = { ...modData, groups: [...(modData.groups || []), newGroup] };
+          saveBoardLayout(newState);
+          return { ...prev, [activeModule]: newState };
+        });
+      };
+
+      const updateGroupDetails = (groupId, field, value) => {
+        setBoardData(prev => {
+          const modData = prev[activeModule] || { positions: {}, groups: [] };
+          const newState = { ...modData, groups: modData.groups.map(g => g.id === groupId ? { ...g, [field]: value } : g) };
+          return { ...prev, [activeModule]: newState };
+        });
+        if (typingTimeout) clearTimeout(typingTimeout);
+        setTypingTimeout(setTimeout(() => saveBoardLayout(boardData[activeModule]), 1000));
+      };
+
+      const handleGroupResize = (e, groupId) => {
+        const div = e.target;
+        if (div.offsetWidth && div.offsetHeight) {
+           setBoardData(prev => {
+            const modData = prev[activeModule] || { positions: {}, groups: [] };
+            const newState = { ...modData, groups: modData.groups.map(g => g.id === groupId ? { ...g, w: div.offsetWidth, h: div.offsetHeight } : g) };
+            saveBoardLayout(newState);
+            return { ...prev, [activeModule]: newState };
+          });
+        }
+      };
+
+      // --- UPLOAD HANDLER (REMOVED 800KB LIMIT) ---
+      const handleFileUpload = async (e, topicId, tab) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        setSyncStatus('Processing...');
+        let newContent = '';
+
+        try {
+          if (file.type.startsWith('image/')) {
+            const base64 = await compressImage(file);
+            newContent = `<br><img src="${base64}" alt="Uploaded Image" style="max-width:100%; border-radius:8px; border: 1px solid #4a0404; margin:8px 0;" /><br>`;
+          } else if (file.type.startsWith('audio/') || file.type.startsWith('video/')) {
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            await new Promise(r => reader.onload = r);
+            
+            // Removed the 800KB limitation for IndexedDB offline functionality
+            if(file.type.startsWith('audio/')) {
+               newContent = `<br><audio controls src="${reader.result}" style="width: 100%; margin: 8px 0;"></audio><br>`;
+            } else {
+               newContent = `<br><video controls src="${reader.result}" style="max-width: 100%; border-radius: 8px; border: 1px solid #4a0404; margin: 8px 0;"></video><br>`;
+            }
+          } else {
+            alert("Format not supported! Please upload images or audio/video.");
+          }
+
+          if (newContent) {
+            const currentText = progressData[topicId]?.[tab] || '';
+            handleNotesChange(topicId, tab, currentText + newContent);
+          }
+        } catch (err) {
+          console.error(err);
+          setSyncStatus('Error processing file');
+        }
+        e.target.value = '';
+      };
+
+
+      // --- RENDER HELPERS ---
+      if (!isDataLoaded) return <div className="h-full flex items-center justify-center text-gray-400">Loading your board...</div>;
+
+      const activeModuleData = MODULES.find(m => m.id === activeModule);
+      const currentBoard = boardData[activeModule] || { positions: {}, groups: [] };
+      const selectedTopicData = selectedTopicId ? activeModuleData.topics.find(t => t.id === selectedTopicId) : null;
+      const pd = selectedTopicId ? (progressData[selectedTopicId] || {}) : {};
+
+      const stats = useMemo(() => {
+        let totalTime = 0; let completedTime = 0; let totalTopics = 0; let completedTopics = 0;
+        MODULES.forEach(mod => {
+          mod.topics.forEach(topic => {
+            totalTime += topic.time; totalTopics += 1;
+            const p = progressData[topic.id] || {};
+            const checkCount = (p.mission1 ? 1 : 0) + (p.mission2 ? 1 : 0) + (p.mission3 ? 1 : 0);
+            completedTime += (topic.time * (checkCount / 3));
+            if (checkCount === 3) completedTopics += 1;
+          });
+        });
+        return { progressPercent: totalTime === 0 ? 0 : Math.round((completedTime / totalTime) * 100), totalTopics, completedTopics };
+      }, [progressData]);
+
+      if (isExporting) return <PrintableView modules={MODULES} progressData={progressData} onClose={() => setIsExporting(false)} />;
+
+      return (
+        <div 
+          className="flex flex-col h-full"
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerLeave={handlePointerUp}
+        >
+          {/* TOP HEADER */}
+          <header className="bg-[#1a1a1a] shadow z-20 flex-shrink-0 border-b border-[#4a0404]">
+            <div className="px-4 py-3 flex justify-between items-center">
+              <div className="flex items-center gap-3">
+                <i className="fa-solid fa-stethoscope text-[#ff4d4d] text-2xl"></i>
+                <div>
+                  <h1 className="text-lg font-bold text-gray-100 leading-tight">USMLE Visual Board Index</h1>
+                  <p className="text-[10px] text-gray-400 flex items-center gap-1 mt-0.5 font-medium">
+                    <i className="fa-solid fa-cloud-arrow-up"></i> {syncStatus}
+                  </p>
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-4">
+                <div className="w-32 bg-[#2a2a2a] h-2 rounded-full hidden sm:block overflow-hidden border border-[#333]">
+                  <div className="bg-[#a81919] h-full transition-all" style={{ width: `${stats.progressPercent}%` }} />
+                </div>
+                <button 
+                  onClick={() => setIsExporting(true)}
+                  className="flex items-center gap-2 bg-[#7a1515] hover:bg-[#a81919] text-white px-3 py-1.5 rounded-md text-sm font-bold transition-colors shadow-sm"
+                >
+                  <i className="fa-solid fa-download"></i> <span className="hidden sm:inline">Export eBook (PDF)</span>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* MAIN LAYOUT */}
+          <div className="flex-1 flex overflow-hidden relative">
+            
+            {/* SIDEBAR MODULES */}
+            <aside className="w-16 sm:w-56 bg-[#1a1a1a] border-r border-[#4a0404] z-10 flex flex-col items-center sm:items-start py-4">
+              <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest px-4 mb-2 hidden sm:block">Modules</span>
+              <nav className="w-full flex flex-col gap-1 px-2">
+                {MODULES.map(mod => {
+                  const isActive = activeModule === mod.id;
+                  return (
+                    <button
+                      key={mod.id}
+                      onClick={() => { setActiveModule(mod.id); setSelectedTopicId(null); }}
+                      className={`w-full flex items-center justify-center sm:justify-start gap-3 p-3 sm:px-3 sm:py-2.5 rounded-lg text-sm font-bold transition-colors ${
+                        isActive ? 'bg-[#3a0a0a] text-[#ff4d4d] border border-[#7a1515]' : 'text-gray-400 hover:bg-[#2a2a2a] hover:text-gray-200'
+                      }`}
+                      title={mod.title}
+                    >
+                      {mod.icon}
+                      <span className="hidden sm:inline">{mod.title}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+
+              <div className="mt-auto px-4 w-full hidden sm:block">
+                <button onClick={addGroup} className="w-full bg-[#2a2a2a] hover:bg-[#3a3a3a] border border-[#4a0404] text-[#ff4d4d] py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 shadow transition-all">
+                  <i className="fa-solid fa-object-group"></i> Add Group Box
+                </button>
+                <p className="text-[10px] text-gray-500 text-center mt-2 leading-tight">Drag dots into a group to basket them together.</p>
+              </div>
+              
+              <div className="mt-auto pb-4 w-full px-2 sm:hidden block">
+                 <button onClick={addGroup} className="w-full bg-[#2a2a2a] border border-[#4a0404] text-[#ff4d4d] py-3 rounded-lg flex items-center justify-center" title="Add Group Box">
+                  <i className="fa-solid fa-object-group"></i>
+                </button>
+              </div>
+            </aside>
+
+            {/* INTERACTIVE BOARD / CANVAS */}
+            <div 
+              ref={boardContainerRef}
+              className="flex-1 bg-dots relative overflow-auto cursor-grab active:cursor-grabbing custom-scrollbar"
+              style={{ width: '100%', height: '100%' }}
+            >
+              <div className="relative" style={{ width: BOARD_SIZE, height: BOARD_SIZE }}>
+                
+                {/* Render Group Boxes */}
+                {(currentBoard.groups || []).map(group => (
+                  <div
+                    key={group.id}
+                    onPointerDown={(e) => handlePointerDown(e, group.id, 'group', group.x, group.y)}
+                    onMouseUp={(e) => handleGroupResize(e, group.id)}
+                    className="group-box absolute border border-[#7a1515] rounded-xl shadow-lg transition-shadow hover:shadow-xl"
+                    style={{
+                      left: group.x, top: group.y, 
+                      width: group.w, height: group.h,
+                      backgroundColor: 'rgba(26, 26, 26, 0.85)', 
+                      backdropFilter: 'blur(4px)'
+                    }}
+                  >
+                    <div className="bg-[#2a2a2a] px-3 py-1.5 border-b border-[#4a0404] flex items-center justify-between cursor-move">
+                      <div className="flex items-center gap-2 w-full">
+                        <i className="fa-solid fa-box-open text-[#ff4d4d] text-xs"></i>
+                        <input 
+                          type="text" 
+                          value={group.name}
+                          onChange={(e) => updateGroupDetails(group.id, 'name', e.target.value)}
+                          className="no-drag bg-transparent font-bold text-gray-200 text-sm outline-none w-full"
+                          placeholder="Name this group..."
+                        />
+                      </div>
+                      <button 
+                        className="no-drag text-gray-500 hover:text-red-500 text-xs ml-2"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setBoardData(prev => ({
+                            ...prev, 
+                            [activeModule]: { 
+                              ...prev[activeModule], 
+                              groups: prev[activeModule].groups.filter(g => g.id !== group.id),
+                              positions: Object.fromEntries(Object.entries(prev[activeModule].positions).map(([k, v]) => [k, v.groupId === group.id ? {...v, groupId: null} : v]))
+                            }
+                          }));
+                          setTimeout(() => saveBoardLayout(boardData[activeModule]), 500);
+                        }}
+                      >
+                        <i className="fa-solid fa-trash"></i>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Render Topics (Dots) */}
+                {activeModuleData.topics.map(topic => {
+                  const pos = currentBoard.positions[topic.id] || { x: -1000, y: -1000 };
+                  const tPd = progressData[topic.id] || {};
+                  const isComplete = tPd.mission1 && tPd.mission2 && tPd.mission3;
+                  const isStarted = tPd.mission1 || tPd.mission2 || tPd.mission3;
+                  const isSelected = selectedTopicId === topic.id;
+                  
+                  let dotClass = "bg-[#444]";
+                  let shadowClass = "shadow-[0_0_10px_rgba(0,0,0,0.5)]";
+                  if (isComplete) { dotClass = "bg-green-600"; shadowClass = "shadow-[0_0_15px_rgba(22,163,74,0.6)]"; }
+                  else if (isStarted) { dotClass = "bg-yellow-500"; shadowClass = "shadow-[0_0_15px_rgba(234,179,8,0.6)]"; }
+                  
+                  if (isSelected) {
+                    dotClass = "bg-[#ff4d4d] ring-4 ring-[#7a1515]";
+                    shadowClass = "shadow-[0_0_20px_rgba(255,77,77,0.8)]";
+                  }
+
+                  const isInsideGroup = !!pos.groupId;
+
+                  return (
+                    <div
+                      key={topic.id}
+                      className={`absolute flex flex-col items-center group cursor-pointer transition-transform ${dragState?.id === topic.id ? 'z-50 scale-110' : 'z-30 hover:scale-110'}`}
+                      style={{ left: pos.x, top: pos.y, transform: 'translate(-50%, -50%)' }} 
+                      onPointerDown={(e) => handlePointerDown(e, topic.id, 'topic', pos.x, pos.y)}
+                      onClick={(e) => { if (!dragState) setSelectedTopicId(topic.id); }}
+                    >
+                      <div className={`w-6 h-6 rounded-full border-2 ${isInsideGroup ? 'border-[#ff4d4d]' : 'border-[#222]'} flex items-center justify-center text-[10px] text-white font-bold ${dotClass} ${shadowClass}`}>
+                        {isComplete ? <i className="fa-solid fa-check text-[8px]"></i> : (isInsideGroup ? <i className="fa-solid fa-link text-[8px] text-[#222]"></i> : '')}
+                      </div>
+                      
+                      <div className="mt-1.5 px-2 py-0.5 bg-[#1a1a1a]/90 backdrop-blur rounded text-[10px] font-bold text-gray-200 shadow-lg border border-[#4a0404] whitespace-nowrap pointer-events-none">
+                        {topic.title}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* SLIDE-IN SIDE PANEL FOR TOPIC DETAILS */}
+            {selectedTopicId && selectedTopicData && (
+              <div className="absolute top-0 right-0 h-full w-full sm:w-[500px] bg-[#121212] shadow-[-10px_0_20px_rgba(0,0,0,0.5)] border-l border-[#4a0404] z-40 flex flex-col transform transition-transform duration-300">
+                
+                {/* Panel Header */}
+                <div className="p-4 border-b border-[#333] flex justify-between items-start bg-[#1a1a1a]">
+                  <div>
+                    <h2 className="text-lg font-bold text-gray-100 leading-tight">{selectedTopicData.title}</h2>
+                    <span className="text-xs text-gray-400 flex items-center gap-1 mt-1">
+                      <i className="fa-solid fa-clock"></i> Estimated Time: {selectedTopicData.time} min
+                    </span>
+                  </div>
+                  <button onClick={() => setSelectedTopicId(null)} className="p-1.5 text-gray-400 hover:text-[#ff4d4d] bg-[#222] rounded-md shadow-sm border border-[#333]">
+                    <i className="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
+
+                {/* Missions */}
+                <div className="p-4 border-b border-[#333] bg-[#151515]">
+                  <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">Missions</h3>
+                  <div className="flex flex-col gap-3">
+                    <label className="flex items-center gap-3 cursor-pointer group">
+                      <div className="relative flex items-center">
+                        <input type="checkbox" checked={!!pd.mission1} onChange={(e) => saveProgress(selectedTopicId, 'mission1', e.target.checked)} className="peer h-5 w-5 cursor-pointer appearance-none rounded-md border border-[#555] bg-[#222] checked:border-[#ff4d4d] checked:bg-[#ff4d4d] transition-all"/>
+                        <i className="fa-solid fa-check absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-white text-[10px] opacity-0 peer-checked:opacity-100 pointer-events-none"></i>
+                      </div>
+                      <span className="text-sm font-bold text-gray-300 group-hover:text-[#ff4d4d]">Watch / Read Core Material</span>
+                    </label>
+                    <label className="flex items-center gap-3 cursor-pointer group">
+                      <div className="relative flex items-center">
+                        <input type="checkbox" checked={!!pd.mission2} onChange={(e) => saveProgress(selectedTopicId, 'mission2', e.target.checked)} className="peer h-5 w-5 cursor-pointer appearance-none rounded-md border border-[#555] bg-[#222] checked:border-[#ff4d4d] checked:bg-[#ff4d4d] transition-all"/>
+                        <i className="fa-solid fa-check absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-white text-[10px] opacity-0 peer-checked:opacity-100 pointer-events-none"></i>
+                      </div>
+                      <span className="text-sm font-bold text-gray-300 group-hover:text-[#ff4d4d]">Write Notes</span>
+                    </label>
+                    <label className="flex items-center gap-3 cursor-pointer group">
+                      <div className="relative flex items-center">
+                        <input type="checkbox" checked={!!pd.mission3} onChange={(e) => saveProgress(selectedTopicId, 'mission3', e.target.checked)} className="peer h-5 w-5 cursor-pointer appearance-none rounded-md border border-[#555] bg-[#222] checked:border-[#ff4d4d] checked:bg-[#ff4d4d] transition-all"/>
+                        <i className="fa-solid fa-check absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-white text-[10px] opacity-0 peer-checked:opacity-100 pointer-events-none"></i>
+                      </div>
+                      <span className="text-sm font-bold text-gray-300 group-hover:text-[#ff4d4d]">QBank / Flashcards</span>
+                    </label>
+                  </div>
+                </div>
+
+                {/* Notes Tabs */}
+                <div className="flex-1 flex flex-col overflow-hidden">
+                  <div className="flex px-2 pt-2 gap-1 border-b border-[#333] shrink-0 bg-[#1a1a1a]">
+                    <button onClick={() => setActiveTab('notes')} className={`px-4 py-2 text-sm font-bold rounded-t-lg transition-colors ${activeTab === 'notes' ? 'bg-[#2a2a2a] text-[#ff4d4d] border-b-2 border-[#ff4d4d]' : 'text-gray-400 hover:bg-[#222]'}`}>
+                      <i className="fa-solid fa-file-lines mr-1"></i> Notes
+                    </button>
+                    <button onClick={() => setActiveTab('questions')} className={`px-4 py-2 text-sm font-bold rounded-t-lg transition-colors ${activeTab === 'questions' ? 'bg-[#2a2a2a] text-[#ff4d4d] border-b-2 border-[#ff4d4d]' : 'text-gray-400 hover:bg-[#222]'}`}>
+                      <i className="fa-solid fa-circle-question mr-1"></i> Questions
+                    </button>
+                    <button onClick={() => setActiveTab('illustrations')} className={`px-4 py-2 text-sm font-bold rounded-t-lg transition-colors ${activeTab === 'illustrations' ? 'bg-[#2a2a2a] text-[#ff4d4d] border-b-2 border-[#ff4d4d]' : 'text-gray-400 hover:bg-[#222]'}`}>
+                      <i className="fa-solid fa-image mr-1"></i> Media & Files
+                    </button>
+                  </div>
+                  
+                  <div className="flex-1 flex flex-col p-4 overflow-hidden bg-[#121212]">
+                    
+                    {/* Rich Text Editor Container */}
+                    <div className="flex-1 relative flex flex-col h-full">
+                      <div className="flex justify-between items-center mb-2 px-1 shrink-0">
+                        <span className="text-xs font-bold text-[#ff4d4d] uppercase tracking-wider">Notes Editor</span>
+                        <label className="cursor-pointer bg-[#2a2a2a] border border-[#4a0404] hover:bg-[#333] text-gray-200 text-[11px] font-bold py-1.5 px-3 rounded shadow-sm transition-colors flex items-center gap-1">
+                          <i className="fa-solid fa-paperclip text-[#ff4d4d]"></i> Upload (Img/Audio)
+                          <input type="file" className="hidden" accept="image/*,audio/*,video/*" onChange={(e) => handleFileUpload(e, selectedTopicId, activeTab)} />
+                        </label>
+                      </div>
+                      
+                      <RichTextEditor 
+                        value={pd[activeTab] || ''}
+                        onChange={(newVal) => handleNotesChange(selectedTopicId, activeTab, newVal)}
+                        setSyncStatus={setSyncStatus}
+                        placeholder={
+                          "Type your notes freely here...\n\n- You can paste images directly (Ctrl+V) into this box.\n- Or use the Upload button for audio/video.\n\nEverything is auto-saved and will be exported beautifully in your eBook PDF."
+                        }
+                      />
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // --- PRINTABLE EBOOK VIEW COMPONENT (Export Renderer) ---
+    function PrintableView({ modules, progressData, onClose }) {
+      useEffect(() => { const timer = setTimeout(() => { window.print(); }, 500); return () => clearTimeout(timer); }, []);
+      
+      return (
+        <div className="min-h-screen bg-white text-black font-sans" dir="ltr">
+          <div className="print:hidden fixed top-4 right-4 z-50 flex gap-2">
+            <button onClick={() => window.print()} className="bg-red-800 hover:bg-red-900 text-white px-4 py-2 rounded shadow text-sm font-bold"><i className="fa-solid fa-print mr-2"></i>Print / Save PDF</button>
+            <button onClick={onClose} className="bg-gray-200 text-gray-800 px-4 py-2 rounded shadow text-sm font-bold">Back to Dashboard</button>
+          </div>
+          <style>{`@media print { body { background: white; } .page-break { page-break-before: always; } .avoid-break { page-break-inside: avoid; } @page { margin: 2cm; } img { max-height: 400px; object-fit: contain; } }`}</style>
+          <div className="max-w-4xl mx-auto p-8 print:p-0">
+            <div className="h-screen flex flex-col items-center justify-center text-center page-break">
+              <i className="fa-solid fa-stethoscope text-red-900 text-[80px] mb-8"></i>
+              <h1 className="text-5xl font-bold mb-4">USMLE Step 1</h1>
+              <h2 className="text-3xl text-gray-600 mb-12">Personal Study Notes & Reference Book</h2>
+              <div className="text-gray-500 font-bold"><p>Created via Visual Index App</p><p>{new Date().toLocaleDateString()}</p></div>
+            </div>
+            {modules.map((module) => {
+              const activeTopics = module.topics.filter(t => {
+                const pd = progressData[t.id]; if (!pd) return false;
+                return pd.notes?.trim() || pd.questions?.trim() || pd.illustrations?.trim() || pd.mission1 || pd.mission2 || pd.mission3;
+              });
+              if (activeTopics.length === 0) return null;
+              return (
+                <div key={module.id} className="page-break">
+                  <div className="border-b-4 border-red-900 pb-4 mb-8 mt-12"><h2 className="text-4xl font-bold text-gray-900">{module.title}</h2></div>
+                  <div className="space-y-8">
+                    {activeTopics.map((topic, tIdx) => {
+                      const pd = progressData[topic.id] || {};
+                      return (
+                        <div key={topic.id} className="avoid-break mb-8">
+                          <h3 className="text-2xl font-bold text-red-900 border-b border-gray-200 pb-2 mb-4"><span className="text-gray-400">{tIdx + 1}.</span> {topic.title}</h3>
+                          <div className="flex gap-4 text-sm text-gray-600 mb-4 font-bold tracking-widest bg-gray-50 p-2 rounded">
+                            <span>{pd.mission1 ? '☑ Watch/Read' : '☐ Watch/Read'}</span>
+                            <span>{pd.mission2 ? '☑ Write Notes' : '☐ Write Notes'}</span>
+                            <span>{pd.mission3 ? '☑ QBank' : '☐ QBank'}</span>
+                          </div>
+                          {pd.notes && pd.notes.trim() !== '' && (
+                            <div className="mb-6"><h4 className="text-lg font-bold text-gray-800 mb-2 border-b border-red-100"><i className="fa-solid fa-file-lines text-red-700"></i> Main Notes</h4><div className="prose max-w-none text-gray-800 bg-white p-5 rounded-lg border border-gray-200" style={{whiteSpace: 'pre-wrap', direction: 'ltr'}} dangerouslySetInnerHTML={{__html: pd.notes}}></div></div>
+                          )}
+                          {pd.questions && pd.questions.trim() !== '' && (
+                            <div className="mb-6"><h4 className="text-lg font-bold text-gray-800 mb-2 border-b border-red-100"><i className="fa-solid fa-circle-question text-red-700"></i> Questions</h4><div className="prose max-w-none text-gray-800 bg-white p-5 rounded-lg border border-gray-200" style={{whiteSpace: 'pre-wrap', direction: 'ltr'}} dangerouslySetInnerHTML={{__html: pd.questions}}></div></div>
+                          )}
+                          {pd.illustrations && pd.illustrations.trim() !== '' && (
+                            <div className="mb-6"><h4 className="text-lg font-bold text-gray-800 mb-2 border-b border-red-100"><i className="fa-solid fa-image text-red-700"></i> Media & Files</h4><div className="prose max-w-none text-gray-800 bg-white p-5 rounded-lg border border-gray-200" style={{whiteSpace: 'pre-wrap', direction: 'ltr'}} dangerouslySetInnerHTML={{__html: pd.illustrations}}></div></div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then(reg => console.log('Service Worker Registered'))
+          .catch(err => console.log('Service Worker Failed', err));
+      });
+    }
+  </script>
+</body>
+</html>
